@@ -85,13 +85,13 @@
         <p class="cv-voice-subtext" [class.listening]="state().isListening && !state().isSpeaking"
           [class.speaking]="state().isSpeaking">
           @if (!isActive() && !state().error) { {{ 'voice.pressMic' | translate }} }
-          @if (state().status === 'CONNECTING') { {{ 'voice.connecting' | translate }} }
-          @if (isActive() && !state().isListening && !state().isSpeaking && state().status !== 'CONNECTING') {
+          @if (state().status === 'CONNECTING' || state().status === 'RECONNECTING') { {{ 'voice.connecting' | translate }} }
+          @if (state().status === 'CONNECTED' && !state().isListening && !state().isSpeaking) {
           {{ 'voice.canSpeak' | translate }}
           }
           @if (state().isListening && !state().isSpeaking) { {{ 'voice.speakNow' | translate }} }
           @if (state().isSpeaking) { {{ 'voice.speakingNow' | translate }} }
-          @if (state().error) { {{ 'voice.error' | translate }}: {{ state().error }} }
+          @if (state().error) { {{ state().error! | translate }} }
         </p>
 
         <!-- Espectro de audio -->
@@ -199,6 +199,23 @@
 
               <div class="cv-bubble-content">{{ msg.text }}</div>
 
+              @if (msg.sources?.length) {
+              <div class="cv-sources">
+                <span class="cv-sources-label">{{ 'chat.sources' | translate }}</span>
+                @for (source of msg.sources; track source.document_id) {
+                <button class="cv-source" type="button" (click)="openSource(source)"
+                  [title]="source.snippet || source.filename">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6" />
+                  </svg>
+                  <span>{{ source.filename }}</span>
+                </button>
+                }
+              </div>
+              }
+
               <!-- Copy button (solo IA, en hover) -->
               @if (msg.role === 'ai' && hoveredMsgId === msg.id) {
               <button class="cv-copy-btn" type="button" (click)="copyMessage(msg.text)"
@@ -249,10 +266,10 @@
     @if (currentMode() === 'text') {
     <div class="cv-txt-row" [class.focused]="inputFocused">
       <textarea #textInput class="cv-ta" [placeholder]="'voice.inputPlaceholder' | translate" rows="1"
-        [(ngModel)]="inputValue" (keydown)="onKeydown($event)" (input)="autoResize($event)"
+        [maxlength]="maxQuestionLength" [(ngModel)]="inputValue" (keydown)="onKeydown($event)" (input)="autoResize($event)"
         (focus)="inputFocused = true" (blur)="inputFocused = false" aria-label="Tu consulta">
         </textarea>
-      <button class="cv-send" type="button" [disabled]="!inputValue.trim()" (click)="sendText()" aria-label="Enviar">
+      <button class="cv-send" type="button" [disabled]="!inputValue.trim() || isTyping()" (click)="sendText()" aria-label="Enviar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
           stroke-linejoin="round">
           <path d="M22 2L11 13M22 2 15 22 11 13 2 9l20-7z" />

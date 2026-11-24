@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// src/app/services/athenia/athenia.service.ts
+// src/app/services/api/curim.service.ts
 
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -8,9 +8,9 @@ import { catchError } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 
 /**
- * Solicitud para consultar a ATHENIA.
+ * Solicitud para consultar a CURIM.
  */
-export interface AtheniaQueryRequest {
+export interface CurimQueryRequest {
   question: string;
   document_ids?: number[];
   use_cache?: boolean;
@@ -21,7 +21,7 @@ export interface AtheniaQueryRequest {
 /**
  * Información detallada de fuente.
  */
-export interface AtheniaSourceInfo {
+export interface CurimSourceInfo {
   document_id: number;
   filename: string;
   snippet?: string;
@@ -29,22 +29,22 @@ export interface AtheniaSourceInfo {
 }
 
 /**
- * Respuesta de ATHENIA.
+ * Respuesta de CURIM.
  */
-export interface AtheniaResponse {
+export interface CurimResponse {
   answer: string;
   confidence: number;
   sources: number[];
-  sources_info?: AtheniaSourceInfo[];
+  sources_info?: CurimSourceInfo[];
   from_cache: boolean;
   processing_time_ms: number;
   conversation_id: number;
 }
 
 /**
- * Estado del sistema ATHENIA.
+ * Estado del sistema CURIM.
  */
-export interface AtheniaStatus {
+export interface CurimStatus {
   is_ready: boolean;
   documents_indexed: number;
   cache_size: number;
@@ -55,7 +55,7 @@ export interface AtheniaStatus {
 }
 
 /**
- * Mensaje en una conversación con ATHENIA.
+ * Mensaje en una conversación con CURIM.
  */
 export interface ConversationMessage {
   id: number;
@@ -63,19 +63,19 @@ export interface ConversationMessage {
   content: string;
   timestamp: string;
   sources?: number[];
-  sources_info?: AtheniaSourceInfo[];
+  sources_info?: CurimSourceInfo[];
   confidence?: number;
   from_cache?: boolean;
 }
 
 /**
- * Servicio para interactuar con ATHENIA (asistente IA).
+ * Servicio para interactuar con CURIM (asistente IA).
  * Soporta consultas, historial, caché y sincronización.
  */
 @Injectable({
   providedIn: 'root',
 })
-export class AtheniaService {
+export class CurimService {
   // ==================================================================
   // CONFIGURACIÓN
   // ==================================================================
@@ -104,9 +104,9 @@ export class AtheniaService {
   // CONSULTAS
   // ==================================================================
 
-  askQuestion(request: AtheniaQueryRequest): Observable<AtheniaResponse> {
+  askQuestion(request: CurimQueryRequest): Observable<CurimResponse> {
     return this.http
-      .post<AtheniaResponse>(`${this.BASE_URL}/query`, request)
+      .post<CurimResponse>(`${this.BASE_URL}/query`, request)
       .pipe(catchError(this.handleError));
   }
 
@@ -115,12 +115,12 @@ export class AtheniaService {
   // ==================================================================
 
   /**
-   * Obtiene el estado actual de ATHENIA.
+   * Obtiene el estado actual de CURIM.
    * @returns Estado del sistema
    */
-  getStatus(): Observable<AtheniaStatus> {
+  getStatus(): Observable<CurimStatus> {
     return this.http
-      .get<AtheniaStatus>(`${this.BASE_URL}/status`)
+      .get<CurimStatus>(`${this.BASE_URL}/status`)
       .pipe(catchError(this.handleError));
   }
 }

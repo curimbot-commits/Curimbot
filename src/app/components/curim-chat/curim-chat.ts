@@ -4,7 +4,7 @@ import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@an
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { Subject, takeUntil } from 'rxjs';
-import { AtheniaService, ConversationMessage, AtheniaQueryRequest, AtheniaResponse } from 'src/app/services/api/athenia.service';
+import { CurimService, ConversationMessage, CurimQueryRequest, CurimResponse } from 'src/app/services/api/curim.service';
 import { DocumentService } from 'src/app/services/api/document.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -12,17 +12,17 @@ import { EyeTrackerComponent } from 'src/app/shared/components/Robot/eye-tracker
 import { ProfileAvatar } from 'src/app/shared/components/profile-avatar/profile-avatar';
 
 @Component({
-  selector: 'app-athenia-chat',
+  selector: 'app-curim-chat',
   standalone: true,
   imports: [FormsModule, LucideAngularModule, TranslateModule, EyeTrackerComponent, ProfileAvatar],
-  templateUrl: './athenia-chat.html',
-  styleUrl: './athenia-chat.css'
+  templateUrl: './curim-chat.html',
+  styleUrl: './curim-chat.css'
 })
-export class AtheniaChat implements OnInit, OnDestroy {
+export class CurimChat implements OnInit, OnDestroy {
   @ViewChild('messagesContainer') messagesContainer!: ElementRef;
   @ViewChild('questionInput') questionInput!: ElementRef;
 
-  private atheniaService = inject(AtheniaService);
+  private curimService = inject(CurimService);
   private documentService = inject(DocumentService);
   private translate = inject(TranslateService);
   private sanitizer = inject(DomSanitizer);
@@ -43,7 +43,7 @@ export class AtheniaChat implements OnInit, OnDestroy {
   ];
 
   // Estadísticas
-  atheniaStatus: any = {
+  curimStatus: any = {
     is_ready: true,
     documents_indexed: 0,
     cache_size: 0
@@ -69,18 +69,18 @@ export class AtheniaChat implements OnInit, OnDestroy {
   }
 
   /**
-   * Cargar estado de ATHENIA
+   * Cargar estado de CURIM
   **/
   loadStatus(): void {
-    this.atheniaService.getStatus()
+    this.curimService.getStatus()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (status) => {
-          this.atheniaStatus = status;
+          this.curimStatus = status;
         },
         error: () => {
           // El usuario verá un mensaje si no hay documentos
-          this.atheniaStatus = {
+          this.curimStatus = {
             is_ready: true,
             documents_indexed: 0,
             cache_size: 0
@@ -108,17 +108,17 @@ export class AtheniaChat implements OnInit, OnDestroy {
     this.isLoading = true;
 
     // Preparar request
-    const request: AtheniaQueryRequest = {
+    const request: CurimQueryRequest = {
       question: questionText,
       use_cache: true,
       conversation_id: this.currentConversationId
     };
 
-    // Llamar a ATHENIA
-    this.atheniaService.askQuestion(request)
+    // Llamar a CURIM
+    this.curimService.askQuestion(request)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (response: AtheniaResponse) => {
+        next: (response: CurimResponse) => {
           const assistantMessage: ConversationMessage = {
             id: response.conversation_id,
             role: 'assistant',

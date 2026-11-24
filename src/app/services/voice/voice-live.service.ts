@@ -1,5 +1,5 @@
 import { Injectable, NgZone, OnDestroy } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, Observable, ReplaySubject } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
 import { environment } from 'src/environments/environment';
@@ -11,6 +11,7 @@ export interface LiveVoiceState {
   status: ConnectionStatus;
   isListening: boolean;
   isSpeaking: boolean;
+  /** Clave de traducción del error, nunca el mensaje técnico. */
   error: string | null;
   audioLevel: number;
 }
@@ -71,6 +72,9 @@ const SEARCH_TOOL = {
   }],
 };
 
+/** Una conexión que duró menos que esto no reinicia la cuenta de reintentos. */
+const STABLE_CONNECTION_MS = 30_000;
+
 const NO_RESULTS = 'No se encontró información sobre esto en los documentos del usuario.';
 
 @Injectable({ providedIn: 'root' })
@@ -101,6 +105,9 @@ export class VoiceLiveService implements OnDestroy {
   private retryCount    = 0;
   private readonly MAX_RETRIES = 5;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectedAt   = 0;
+  /** Permite a Gemini continuar la misma conversación tras una reconexión. */
+  private resumptionHandle: string | null = null;
 
   // ── Transcripción del usuario ─────────────────────────────
   // Lo que dice el usuario en el turno actual; se muestra en el transcript
@@ -119,19 +126,27 @@ export class VoiceLiveService implements OnDestroy {
     if (this.intentActive) return;
     this.intentActive = true;
     this.retryCount   = 0;
+    this.resumptionHandle = null;
     try {
       await this.openSession();
     } catch (err) {
-      this.handleError((err as Error).message ?? 'Error al iniciar');
+      if (this.intentActive) this.handleError(this.startErrorKey(err));
     }
   }
 
   stop(): void {
     this.intentActive = false;
     this.clearRetryTimer();
+    this.resumptionHandle = null;
     this.closeSession();
     this.teardownAudio();
     this.patch({ status: 'DISCONNECTED', isListening: false, isSpeaking: false, error: null });
+  }
+
+  private startErrorKey(err: unknown): string {
+    return err instanceof HttpErrorResponse && err.status === 429
+      ? 'voice.errors.tooMany'
+      : 'voice.errors.start';
   }
 
   // ─── Token ─────────────────────────────────────────────────
@@ -215,16 +230,30 @@ export class VoiceLiveService implements OnDestroy {
     this.patch({ status: 'CONNECTING', error: null });
 
     const token = await this.fetchVoiceToken();
-    this.ws = new WebSocket(`${GEMINI_WS_URL}?access_token=${encodeURIComponent(token)}`);
-    this.ws.binaryType = 'arraybuffer';
+    if (!this.intentActive) return; // se detuvo mientras llegaba el token
 
-    this.ws.onopen    = () => this.ngZone.run(() => { this.retryCount = 0; this.sendSetup(); });
-    this.ws.onmessage = (e) => this.ngZone.run(() => this.handleMessage(e.data));
-    this.ws.onerror   = () => this.ngZone.run(() => this.handleError('Error de conexión con Gemini'));
-    this.ws.onclose   = () => this.ngZone.run(() => {
-      if (this.intentActive) this.scheduleRetry();
-      else this.patch({ status: 'DISCONNECTED', isListening: false });
-    });
+    // Cada conexión atiende solo sus propios eventos: el cierre tardío de una
+    // anterior no debe tocar la actual.
+    const ws = new WebSocket(`${GEMINI_WS_URL}?access_token=${encodeURIComponent(token)}`);
+    ws.binaryType = 'arraybuffer';
+    this.ws = ws;
+
+    ws.onopen    = () => this.ngZone.run(() => { if (ws === this.ws) this.sendSetup(); });
+    ws.onmessage = (e) => this.ngZone.run(() => { if (ws === this.ws) this.handleMessage(e.data); });
+    // Tras un error el navegador siempre emite close: ahí se decide si reintentar.
+    ws.onclose   = () => this.ngZone.run(() => { if (ws === this.ws) this.onConnectionLost(); });
+  }
+
+  /** Cierre no pedido por el usuario: libera el micrófono y reintenta. */
+  private onConnectionLost(): void {
+    this.ws = null;
+    if (this.connectedAt && Date.now() - this.connectedAt >= STABLE_CONNECTION_MS) this.retryCount = 0;
+    // Si se cayó sin llegar a conectar, quizá el identificador ya no sirve.
+    if (!this.connectedAt) this.resumptionHandle = null;
+    this.connectedAt = 0;
+    this.teardownAudio();
+    this.patch({ isListening: false, isSpeaking: false });
+    this.scheduleRetry();
   }
 
   private sendSetup(): void {
@@ -239,12 +268,18 @@ export class VoiceLiveService implements OnDestroy {
         tools: [SEARCH_TOOL],
         inputAudioTranscription: {},   // transcripción de lo que dice el usuario
         outputAudioTranscription: {},  // transcripción de lo que responde Gemini
+        // Conserva la conversación al reconectar y en sesiones largas.
+        sessionResumption: this.resumptionHandle ? { handle: this.resumptionHandle } : {},
+        contextWindowCompression: { slidingWindow: {} },
       },
     }));
   }
 
   private closeSession(): void {
-    if (this.ws) { try { this.ws.close(1000); } catch {} this.ws = null; }
+    const ws = this.ws;
+    this.ws = null; // antes de cerrar: su close ya no cuenta como desconexión
+    this.connectedAt = 0;
+    try { ws?.close(1000); } catch {}
   }
 
   // ─── Mensajes Gemini ───────────────────────────────────────
@@ -256,6 +291,12 @@ export class VoiceLiveService implements OnDestroy {
     } catch { return; }
 
     if (msg.setupComplete !== undefined) { this.onReady(); return; }
+
+    if (msg.sessionResumptionUpdate) {
+      const { resumable, newHandle } = msg.sessionResumptionUpdate;
+      if (resumable && newHandle) this.resumptionHandle = newHandle;
+      return;
+    }
 
     if (msg.toolCall) { this.handleToolCall(msg.toolCall); return; }
 
@@ -304,6 +345,7 @@ export class VoiceLiveService implements OnDestroy {
   }
 
   private onReady(): void {
+    this.connectedAt = Date.now();
     this.patch({ status: 'CONNECTED', error: null });
     this.startMicrophone();
   }
@@ -311,13 +353,18 @@ export class VoiceLiveService implements OnDestroy {
   // ─── Micrófono ─────────────────────────────────────────────
 
   private async startMicrophone(): Promise<void> {
+    const ws = this.ws;
     try {
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1, sampleRate: 16000,
           echoCancellation: true, noiseSuppression: true, autoGainControl: true,
         },
       });
+      // Mientras se pedía permiso el usuario pudo salir o caerse la conexión:
+      // un micrófono ya sin sesión no puede quedar abierto.
+      if (!ws || ws !== this.ws) { stream.getTracks().forEach(t => t.stop()); return; }
+      this.mediaStream = stream;
 
       this.recordingCtx = new AudioContext({ sampleRate: 16000 });
       this.micSource    = this.recordingCtx.createMediaStreamSource(this.mediaStream);
@@ -347,7 +394,7 @@ export class VoiceLiveService implements OnDestroy {
       this.patch({ isListening: true });
 
     } catch {
-      this.handleError('No se pudo acceder al micrófono');
+      if (ws && ws === this.ws) this.handleError('voice.errors.microphone');
     }
   }
 
@@ -430,13 +477,13 @@ export class VoiceLiveService implements OnDestroy {
   // ─── Reconexión ────────────────────────────────────────────
 
   private scheduleRetry(): void {
-    if (this.retryCount >= this.MAX_RETRIES) { this.handleError('No se pudo reconectar'); return; }
+    if (this.retryCount >= this.MAX_RETRIES) { this.handleError('voice.errors.connection'); return; }
     this.retryCount++;
     const delay = Math.min(1000 * Math.pow(2, this.retryCount - 1) + Math.random() * 300, 15000);
     this.patch({ status: 'RECONNECTING' });
     this.retryTimer = setTimeout(async () => {
       if (!this.intentActive) return;
-      try { await this.openSession(); } catch { this.scheduleRetry(); }
+      try { await this.openSession(); } catch { if (this.intentActive) this.scheduleRetry(); }
     }, delay);
   }
 
@@ -462,6 +509,7 @@ export class VoiceLiveService implements OnDestroy {
 
   private handleError(msg: string): void {
     this.intentActive = false;
+    this.clearRetryTimer();
     this.teardownAudio(); this.closeSession();
     this.patch({ status: 'FAILED', error: msg, isListening: false, isSpeaking: false });
   }

@@ -151,6 +151,13 @@
     "micActive": "Curim activo",
     "canSpeak": "Puede hablar.",
     "errorConsulting": "Error consultando a Curim.",
+    "errors": {
+      "start": "No se pudo iniciar el asistente de voz. Inténtalo de nuevo.",
+      "tooMany": "Demasiadas solicitudes seguidas. Espera un minuto e inténtalo de nuevo.",
+      "microphone": "No se pudo acceder al micrófono. Revisa el permiso del navegador.",
+      "connection": "Se perdió la conexión y no fue posible recuperarla.",
+      "source": "No se pudo abrir {{name}}."
+    },
     "hints": {
       "hint1": "¿Qué beneficios tiene mi póliza?",
       "hint2": "¿Cuáles son los riesgos no asegurables?",

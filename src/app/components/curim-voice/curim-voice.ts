@@ -12,8 +12,9 @@ import {
   computed,
   ViewChild,
 } from '@angular/core';
-import { AtheniaService } from '../../services/api/athenia.service';
-import { Subject, takeUntil } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { CurimService, CurimSourceInfo } from '../../services/api/curim.service';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import {
   VoiceLiveService,
   LiveVoiceState,
@@ -34,17 +35,21 @@ export interface ChatMessage {
   role: 'user' | 'ai';
   text: string;
   time: string;
+  sources?: CurimSourceInfo[];
 }
+
+/** Tipos que se abren en el navegador; el resto se descarga. */
+const VIEWABLE_TYPES: Record<string, string> = { pdf: 'application/pdf', txt: 'text/plain' };
 
 //
 @Component({
-  selector: 'app-athenia-voice',
+  selector: 'app-curim-voice',
   standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule, EyeTrackerComponent, ProfileAvatar],
-  templateUrl: './athenia-voice.html',
-  styleUrls: ['./athenia-voice.css'],
+  templateUrl: './curim-voice.html',
+  styleUrls: ['./curim-voice.css'],
 })
-export class AtheniaVoice implements OnInit, OnDestroy {
+export class CurimVoice implements OnInit, OnDestroy {
   @ViewChild('threeCanvas') canvasRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('messagesList') messagesListRef!: ElementRef<HTMLDivElement>;
   @ViewChild('textInput') textInputRef!: ElementRef<HTMLTextAreaElement>;
@@ -54,7 +59,7 @@ export class AtheniaVoice implements OnInit, OnDestroy {
   private ngZone = inject(NgZone);
   private destroy$ = new Subject<void>();
   private documentService = inject(DocumentService);
-  private atheniaService = inject(AtheniaService);
+  private curimService = inject(CurimService);
   private translate = inject(TranslateService);
 
   // ─── UI state ──────────────────────────────────────────────────────────────
@@ -63,6 +68,10 @@ export class AtheniaVoice implements OnInit, OnDestroy {
   inputFocused = false;
   isTyping = signal(false);
   hoveredMsgId: string | null = null;
+  /** Máximo que acepta el backend por pregunta. */
+  readonly maxQuestionLength = 1000;
+  private conversationId?: number;
+  private pendingQuestion?: Subscription;
 
   // ─── Voice state ───────────────────────────────────────────────────────────
   state = signal<LiveVoiceState>({
@@ -180,6 +189,7 @@ export class AtheniaVoice implements OnInit, OnDestroy {
 
 
   ngOnDestroy(): void {
+    this.voiceService.stop(); // el servicio es global: sin esto el micrófono seguiría abierto
     this.destroy$.next();
     this.destroy$.complete();
     cancelAnimationFrame(this.rafId);
@@ -221,7 +231,7 @@ export class AtheniaVoice implements OnInit, OnDestroy {
 
   sendText(): void {
     const text = this.inputValue.trim();
-    if (!text) return;
+    if (!text || this.isTyping()) return;
 
     this.addMessage('user', text);
     this.inputValue = '';
@@ -234,6 +244,7 @@ export class AtheniaVoice implements OnInit, OnDestroy {
   }
 
   sendHint(hintKey: string): void {
+    if (this.isTyping()) return;
     const translatedHint = this.translate.instant(hintKey);
     this.addMessage('user', translatedHint);
     this.askBackend(translatedHint);
@@ -242,32 +253,60 @@ export class AtheniaVoice implements OnInit, OnDestroy {
   private askBackend(question: string): void {
     this.isTyping.set(true);
 
-    this.atheniaService.askQuestion({
+    this.pendingQuestion = this.curimService.askQuestion({
       question,
-      use_cache: true
+      use_cache: true,
+      conversation_id: this.conversationId
     })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
           this.isTyping.set(false);
-
-          this.addMessage('ai', response.answer);
-
-          console.log('Confidence:', response.confidence);
-          console.log('Processing time:', response.processing_time_ms);
-          console.log('From cache:', response.from_cache);
+          this.conversationId = response.conversation_id;
+          this.addMessage('ai', response.answer, response.sources_info);
         },
         error: (error: unknown) => {
           this.isTyping.set(false);
-          console.error(error);
-          this.addMessage('ai', this.translate.instant('voice.errorConsulting'));
+          const tooMany = error instanceof HttpErrorResponse && error.status === 429;
+          this.addMessage('ai', this.translate.instant(tooMany ? 'voice.errors.tooMany' : 'voice.errorConsulting'));
         }
       });
   }
 
+  /** Empieza una conversación nueva; descarta la respuesta que esté en camino. */
   clearMessages(): void {
+    this.pendingQuestion?.unsubscribe();
+    this.conversationId = undefined;
     this.messages.set([]);
     this.isTyping.set(false);
+  }
+
+  /** Abre (PDF, TXT) o descarga el documento del que salió la respuesta. */
+  openSource(source: CurimSourceInfo): void {
+    const viewableType = VIEWABLE_TYPES[source.filename.split('.').pop()?.toLowerCase() ?? ''];
+    // La pestaña se abre en el clic; después el navegador la bloquearía.
+    const tab = viewableType ? window.open('', '_blank') : null;
+
+    this.documentService.downloadDocument(source.document_id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(viewableType ? new Blob([blob], { type: viewableType }) : blob);
+          if (tab) {
+            tab.location.href = url;
+          } else {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = source.filename;
+            link.click();
+          }
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        },
+        error: () => {
+          tab?.close();
+          this.addMessage('ai', this.translate.instant('voice.errors.source', { name: source.filename }));
+        }
+      });
   }
 
   onKeydown(event: KeyboardEvent): void {
@@ -289,12 +328,13 @@ export class AtheniaVoice implements OnInit, OnDestroy {
 
   // ─── Private helpers ───────────────────────────────────────────────────────
 
-  private addMessage(role: 'user' | 'ai', text: string): void {
+  private addMessage(role: 'user' | 'ai', text: string, sources?: CurimSourceInfo[]): void {
     const msg: ChatMessage = {
       id: `${Date.now()}-${Math.random()}`,
       role,
       text,
       time: this.nowString(),
+      sources,
     };
     this.messages.update((list) => [...list, msg]);
     this.scrollToBottom();

@@ -10,15 +10,15 @@ import { takeUntil, switchMap, finalize } from 'rxjs/operators';
 import { LucideAngularModule } from 'lucide-angular';
 import { AlertService } from '@shared/components/alert/alert.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { AtheniaChat } from '../athenia-chat/athenia-chat';
-import { AtheniaVoice } from '../athenia-voice/athenia-voice';
+import { CurimChat } from '../curim-chat/curim-chat';
+import { CurimVoice } from '../curim-voice/curim-voice';
 
 
 
 /**
  * Componente principal para gestión de documentos.
  * Soporta: carga, subida (drag & drop), descarga, eliminación, filtrado, paginación y visualización.
- * Integra Athenia (chat y voz) para asistencia IA.
+ * Integra Curim (chat y voz) para asistencia IA.
  */
 @Component({
   selector: 'app-document',
@@ -34,9 +34,9 @@ import { AtheniaVoice } from '../athenia-voice/athenia-voice';
   styleUrl: './document.css',
 })
 export class DocumentComponent implements OnInit, OnDestroy {
-  @ViewChild(AtheniaVoice) atheniaVoice!: AtheniaVoice;
+  @ViewChild(CurimVoice) curimVoice!: CurimVoice;
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
-  @ViewChild(AtheniaChat) atheniaChat!: AtheniaChat;
+  @ViewChild(CurimChat) curimChat!: CurimChat;
 
   private destroy$ = new Subject<void>();
 
@@ -69,11 +69,11 @@ export class DocumentComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  // ==================== INTERACCIÓN CON ATHENIA ====================
+  // ==================== INTERACCIÓN CON CURIM ====================
 
-  /** Abre el chat de Athenia */
-  openAtheniaText(): void {
-    this.atheniaChat?.toggle();
+  /** Abre el chat de Curim */
+  openCurimText(): void {
+    this.curimChat?.toggle();
   }
 
 

@@ -31,8 +31,8 @@
               </span>
             </div>
             <p style="font-size:11px; color:rgba(255,255,255,0.65); margin-top:1px; font-weight:500;">
-              @if (atheniaStatus) {
-                {{ atheniaStatus.documents_indexed }} {{ 'chat.docsContext' | translate }}
+              @if (curimStatus) {
+                {{ curimStatus.documents_indexed }} {{ 'chat.docsContext' | translate }}
               } @else {
                 {{ 'chat.subtitleFallback' | translate }}
               }
@@ -188,7 +188,7 @@
           <span style="font-size:10px; font-weight:500; color:#94a3b8; letter-spacing:0.03em;">
             {{ 'chat.inputHint' | translate }}
           </span>
-          @if (atheniaStatus) {
+          @if (curimStatus) {
             <div style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:600; color:#02ab74;">
               <span style="position:relative; display:flex; width:6px; height:6px;">
                 <span class="animate-ping" style="position:absolute; display:inline-flex; width:100%; height:100%; border-radius:50%; background:#4ade80; opacity:0.6;"></span>

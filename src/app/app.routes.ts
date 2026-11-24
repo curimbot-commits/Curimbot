@@ -199,8 +199,8 @@ export const routes: Routes = [
       {
         path: 'voice',
         loadComponent: () =>
-          import('./components/athenia-voice/athenia-voice').then(
-            (m) => m.AtheniaVoice
+          import('./components/curim-voice/curim-voice').then(
+            (m) => m.CurimVoice
           ),
         canActivate: [roleGuard],
         title: 'Curim',

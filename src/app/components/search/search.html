@@ -108,10 +108,12 @@
                         [title]="'search.results.download' | translate">
                         <lucide-angular name="download" class="w-5 h-5"></lucide-angular>
                       </button>
-                      <button class="action-btn text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors" (click)="deleteDocument(doc)"
-                        [title]="'search.results.delete' | translate">
-                        <lucide-angular name="trash-2" class="w-5 h-5"></lucide-angular>
-                      </button>
+                      @if (isAdmin) {
+                        <button class="action-btn text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors" (click)="deleteDocument(doc)"
+                          [title]="'search.results.delete' | translate">
+                          <lucide-angular name="trash-2" class="w-5 h-5"></lucide-angular>
+                        </button>
+                      }
                     </div>
                   </div>
                 </div>

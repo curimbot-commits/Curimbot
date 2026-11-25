@@ -46,12 +46,11 @@ export class Search implements OnDestroy {
   private alertService = inject(AlertService);
   private translate = inject(TranslateService);
   private subscription = new Subscription();
-  private currentUser = this.authService.getCurrentUser();
   // ==================== GETTERS ====================
 
   /** Indica si el usuario actual es administrador */
   get isAdmin(): boolean {
-    return this.currentUser?.role === 'admin';
+    return this.authService.getCurrentUser()?.role === 'admin';
   }
   // ==================== CICLO DE VIDA ====================
   ngOnDestroy(): void {

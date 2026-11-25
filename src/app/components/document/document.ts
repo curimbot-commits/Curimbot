@@ -5,7 +5,7 @@ import { RouterModule } from '@angular/router';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { DocumentService } from '../../services/api/document.service';
 import { DocumentWithMetadata, Document } from '../../domain/models/document.model';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { takeUntil, switchMap, finalize } from 'rxjs/operators';
 import { LucideAngularModule } from 'lucide-angular';
 import { AlertService } from '@shared/components/alert/alert.service';
@@ -39,6 +39,7 @@ export class DocumentComponent implements OnInit, OnDestroy {
   @ViewChild(CurimChat) curimChat!: CurimChat;
 
   private destroy$ = new Subject<void>();
+  private pageRequest?: Subscription;
 
   viewedDocuments = new Set<number>();
   activeFilter: 'all' | 'pdf' | 'docx' | 'txt' = 'all';
@@ -51,12 +52,18 @@ export class DocumentComponent implements OnInit, OnDestroy {
 
   currentPage = 0;
   itemsPerPage = 5;
+  totalDocuments = 0;
 
   private documentService = inject(DocumentService);
   private authService = inject(AuthService);
   private router = inject(Router);
   private alertService = inject(AlertService);
   private translate = inject(TranslateService);
+
+  /** Solo un administrador ve la opción de eliminar */
+  get isAdmin(): boolean {
+    return this.authService.getCurrentUser()?.role === 'admin';
+  }
 
   // ==================== CICLO DE VIDA ====================
 
@@ -115,14 +122,13 @@ export class DocumentComponent implements OnInit, OnDestroy {
       .pipe(
         takeUntil(this.destroy$),
         switchMap(() => new Promise(resolve => setTimeout(resolve, 800))),
-        switchMap(() => this.documentService.listDocuments()),
         finalize(() => {
           this.loading = false;
         })
       )
       .subscribe({
-        next: (response) => {
-          this.documents = response.items;
+        next: () => {
+          this.loadPage(0);
           this.uploadQueue.forEach(q => { q.progress = 100; q.status = 'done'; });
           this.alertService.success(this.translate.instant('document.alerts.uploadSuccess'), '');
           setTimeout(() => { this.isUploading = false; this.uploadQueue = []; }, 2000);
@@ -163,20 +169,42 @@ export class DocumentComponent implements OnInit, OnDestroy {
 
   // ==================== CARGA Y FILTRO ====================
 
-  /** Carga todos los documentos del usuario autenticado */
+  /** Carga la primera página de documentos del usuario autenticado */
   loadDocuments(): void {
-    this.loading = true;
+    this.loadPage(0);
+  }
 
-    this.documentService.listDocuments()
+  /**
+   * Pide una página al servidor con el filtro activo. Una carga nueva anula
+   * la anterior: así nunca se pinta una respuesta que llegó tarde.
+   */
+  private loadPage(page: number, errorKey = 'document.alerts.loadError'): void {
+    this.loading = true;
+    this.pageRequest?.unsubscribe();
+
+    this.pageRequest = this.documentService
+      .listDocuments({
+        skip: page * this.itemsPerPage,
+        limit: this.itemsPerPage,
+        fileType: this.activeFilter === 'all' ? undefined : this.activeFilter,
+      })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
+          this.totalDocuments = response.total || 0;
+          // La página pudo quedar vacía tras eliminar: se va a la última que exista
+          if (page > 0 && page >= this.totalPages) {
+            this.loadPage(Math.max(0, this.totalPages - 1), errorKey);
+            return;
+          }
           this.documents = response.items || [];
+          this.currentPage = page;
           this.loading = false;
         },
         error: (error) => {
           this.loading = false;
           this.documents = [];
+          this.totalDocuments = 0;
 
           if (error.status === 401) {
             return;
@@ -184,7 +212,7 @@ export class DocumentComponent implements OnInit, OnDestroy {
 
           // Otros errores: sí muestra alerta
           this.alertService.error(
-            this.translate.instant(error.backendDetail || 'document.alerts.loadError'),
+            this.translate.instant(error.backendDetail || errorKey),
             ''
           );
         },
@@ -196,21 +224,7 @@ export class DocumentComponent implements OnInit, OnDestroy {
    */
   filterDocuments(type: 'all' | 'pdf' | 'docx' | 'txt'): void {
     this.activeFilter = type;
-    const options = type === 'all' ? {} : { fileType: type };
-
-    this.documentService
-      .listDocuments(options)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (response) => {
-          this.documents = response.items;
-          this.currentPage = 0;
-          this.loading = false;
-        },
-        error: () => {
-          this.alertService.error(this.translate.instant('document.alerts.filterError'), '');
-        },
-      });
+    this.loadPage(0, 'document.alerts.filterError');
   }
 
   // ==================== ACCIONES SOBRE DOCUMENTOS ====================
@@ -253,7 +267,7 @@ export class DocumentComponent implements OnInit, OnDestroy {
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
-            this.documents = this.documents.filter((doc) => +doc.id !== +document.id);
+            this.loadPage(this.currentPage);
             this.alertService.success(this.translate.instant('document.alerts.deleteSuccess', { name: document.filename }), '');
           },
           error: () => {
@@ -358,25 +372,17 @@ export class DocumentComponent implements OnInit, OnDestroy {
   // ==================== PAGINACIÓN ====================
 
   get totalPages(): number {
-    return Math.ceil(this.documents.length / this.itemsPerPage);
+    return Math.ceil(this.totalDocuments / this.itemsPerPage);
   }
 
   getPages(): number[] {
     return Array.from({ length: this.totalPages }, (_, i) => i + 1);
   }
 
-  get paginatedDocuments(): DocumentWithMetadata[] {
-    if (!this.documents || !Array.isArray(this.documents) || this.documents.length === 0) {
-      return [];
-    }
-    const start = this.currentPage * this.itemsPerPage;
-    const end = start + this.itemsPerPage;
-    return this.documents.slice(start, end);
-  }
-
+  /** page: número que ve el usuario (empieza en 1) */
   onPageChange(page: number): void {
     if (page > 0 && page <= this.totalPages) {
-      this.currentPage = page - 1;
+      this.loadPage(page - 1);
     }
   }
 

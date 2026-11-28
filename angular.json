@@ -33,7 +33,8 @@
             ],
             "serviceWorker": "src/ngsw-config.json",
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              "src/tailwind.generated.css"
             ],
             "scripts": []
           },

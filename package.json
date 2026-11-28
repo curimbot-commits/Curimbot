@@ -3,8 +3,12 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "tailwind:cdn": "node node_modules/tailwindcss3/lib/cli.js -c tailwind.cdn.config.js -i src/tailwind-cdn.css -o src/tailwind.generated.css --minify",
+    "prestart": "npm run tailwind:cdn",
     "start": "ng serve",
+    "prebuild": "npm run tailwind:cdn",
     "build": "ng build",
+    "prewatch": "npm run tailwind:cdn",
     "watch": "ng build --watch --configuration development",
     "lint": "ng lint"
   },
@@ -59,6 +63,7 @@
     "postcss": "^8.5.28",
     "tailwindcss": "^4.3.3",
     "tailwindcss-animate": "^1.0.7",
+    "tailwindcss3": "npm:tailwindcss@3.4.17",
     "typescript": "~5.8.2",
     "typescript-eslint": "8.40.0"
   }

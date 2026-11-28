@@ -6,6 +6,9 @@
 /out-tsc
 /bazel-out
 
+# Generado por `npm run tailwind:cdn`
+/src/tailwind.generated.css
+
 # Node
 /node_modules
 npm-debug.log

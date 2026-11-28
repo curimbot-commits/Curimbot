@@ -161,6 +161,8 @@ html.dark .bg-\[\#f5f6fa\] {
 
 /* Tarjetas y Contenedores */
 html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/80,
 html.dark .sidebar,
 html.dark header.md\:hidden,
 html.dark .border.border-gray-200.rounded-xl {

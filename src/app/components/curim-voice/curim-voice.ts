@@ -267,8 +267,11 @@ export class CurimVoice implements OnInit, OnDestroy {
         },
         error: (error: unknown) => {
           this.isTyping.set(false);
-          const tooMany = error instanceof HttpErrorResponse && error.status === 429;
-          this.addMessage('ai', this.translate.instant(tooMany ? 'voice.errors.tooMany' : 'voice.errorConsulting'));
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          const key = status === 429 ? 'voice.errors.tooMany'
+            : status === 503 ? 'voice.errors.busy'
+            : 'voice.errorConsulting';
+          this.addMessage('ai', this.translate.instant(key));
         }
       });
   }

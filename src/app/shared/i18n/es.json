@@ -154,6 +154,7 @@
     "errors": {
       "start": "No se pudo iniciar el asistente de voz. Inténtalo de nuevo.",
       "tooMany": "Demasiadas solicitudes seguidas. Espera un minuto e inténtalo de nuevo.",
+      "busy": "Curim está muy ocupado en este momento. Inténtalo de nuevo en unos segundos.",
       "microphone": "No se pudo acceder al micrófono. Revisa el permiso del navegador.",
       "connection": "Se perdió la conexión y no fue posible recuperarla.",
       "source": "No se pudo abrir {{name}}."

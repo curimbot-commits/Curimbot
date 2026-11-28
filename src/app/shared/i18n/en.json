@@ -154,6 +154,7 @@
     "errors": {
       "start": "The voice assistant could not start. Please try again.",
       "tooMany": "Too many requests in a row. Wait a minute and try again.",
+      "busy": "Curim is very busy right now. Please try again in a few seconds.",
       "microphone": "The microphone is not accessible. Check your browser permission.",
       "connection": "The connection was lost and could not be recovered.",
       "source": "{{name}} could not be opened."

@@ -1,5 +1,6 @@
 // src/app/features/settings/components/settings.component.ts
-import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -26,6 +27,7 @@ import { ThemeService, AppTheme } from 'src/app/services/theme/theme.service';
 import { UserService } from 'src/app/services/api/user-service';
 import { AlertService } from '@shared/components/alert/alert.service';
 import { NavService } from '../navbar/navbar-services';
+import { Auth } from '../authentication/auth/auth';
 
 /**
  * Página de configuración del usuario.
@@ -102,6 +104,45 @@ export class Settings implements OnInit, OnDestroy {
   private themeService = inject(ThemeService);
   private document = inject(DOCUMENT);
   private translate = inject(TranslateService);
+  private authService = inject(Auth);
+
+  // ==================================================================
+  // ELIMINAR CUENTA
+  // ==================================================================
+
+  readonly deleteOpen = signal(false);
+  readonly deleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
+  deleteConfirmation = '';
+
+  get usesPassword(): boolean {
+    return this.currentUser?.has_password !== false;
+  }
+
+  toggleDelete(open: boolean): void {
+    this.deleteOpen.set(open);
+    this.deleteError.set(null);
+    this.deleteConfirmation = '';
+  }
+
+  deleteAccount(): void {
+    const value = this.deleteConfirmation.trim();
+    if (!value || this.deleting()) return;
+    this.deleting.set(true);
+    this.deleteError.set(null);
+    const body = this.usesPassword ? { password: this.deleteConfirmation } : { confirm_email: value };
+    this.authService.deleteAccount(body).subscribe({
+      next: () => window.location.replace('/'),
+      error: (error: unknown) => {
+        const status = error instanceof HttpErrorResponse ? error.status : 0;
+        this.deleteError.set(this.translate.instant(
+          status === 400 ? (this.usesPassword ? 'settings.deleteAccount.wrongPassword' : 'settings.deleteAccount.wrongEmail')
+            : status === 409 ? 'settings.deleteAccount.lastAdmin'
+            : 'settings.deleteAccount.error'));
+        this.deleting.set(false);
+      }
+    });
+  }
 
 
   // ==================================================================

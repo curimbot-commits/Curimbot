@@ -51,6 +51,8 @@ export interface UserInfoResponse {
   is_active: boolean;
   two_factor_enabled?: boolean;
   profile_photo_url?: string | null;
+  /** false en cuentas creadas con Google: confirman con su correo */
+  has_password?: boolean;
 }
 
 export interface ChangePasswordRequest {

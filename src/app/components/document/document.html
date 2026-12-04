@@ -156,7 +156,16 @@
                                     }">
                                     {{ document.file_type }}
                                 </span>
+                                @if (isAdmin && document.pending_review) {
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 whitespace-nowrap"
+                                        [title]="document.review_reason || ''">
+                                        {{ 'document.review.badge' | translate }}
+                                    </span>
+                                }
                             </div>
+                            @if (isAdmin && document.pending_review && document.review_reason) {
+                                <p class="text-xs text-amber-700 mb-0.5 truncate">{{ document.review_reason }}</p>
+                            }
                             <div class="flex items-center gap-3 text-xs text-gray-500">
                                 @if (document?.size) {
                                     <span class="flex items-center gap-1">
@@ -185,6 +194,14 @@
                                 [title]="'document.list.download' | translate">
                                 <i class="fas fa-download text-sm"></i>
                             </button>
+                            @if (isAdmin && document.pending_review) {
+                                <button
+                                    class="p-2.5 rounded-lg bg-gray-50 text-gray-500 hover:bg-amber-50 hover:text-amber-700 transition-all duration-200"
+                                    (click)="markReviewed(document)"
+                                    [title]="'document.review.mark' | translate">
+                                    <i class="fas fa-check text-sm"></i>
+                                </button>
+                            }
                             @if (isAdmin) {
                                 <button
                                     class="p-2.5 rounded-lg bg-gray-50 text-gray-500 hover:bg-red-50 hover:text-red-600 transition-all duration-200"

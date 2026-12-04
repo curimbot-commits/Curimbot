@@ -278,6 +278,23 @@ export class DocumentComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Marca como revisado un documento heredado de una cuenta eliminada.
+   */
+  markReviewed(document: DocumentWithMetadata): void {
+    this.documentService
+      .markReviewed(+document.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          document.pending_review = false;
+          document.review_reason = null;
+          this.alertService.success(this.translate.instant('document.review.done', { name: document.filename }), '');
+        },
+        error: () => this.alertService.error(this.translate.instant('document.review.error'), ''),
+      });
+  }
+
+  /**
    * Visualiza un documento en nueva pestaña.
    */
   viewDocument(doc: DocumentWithMetadata): void {

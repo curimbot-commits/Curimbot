@@ -1,0 +1,35 @@
+<app-header></app-header>
+
+<main class="bg-white dark:bg-gray-950 pt-28 pb-20">
+  <article class="max-w-3xl mx-auto px-6">
+    <header class="mb-10 border-b border-gray-200 dark:border-gray-800 pb-8">
+      <h1 class="text-3xl sm:text-4xl font-bold text-[#070025] dark:text-white mb-3">{{ doc().title }}</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        {{ doc().updatedLabel }}: {{ updated() }}
+      </p>
+      <p class="mt-6 text-gray-700 dark:text-gray-300 leading-relaxed">{{ doc().intro }}</p>
+    </header>
+
+    @for (section of doc().sections; track section.heading) {
+      <section class="mb-8">
+        <h2 class="text-lg font-semibold text-[#070025] dark:text-white mb-3">{{ section.heading }}</h2>
+        @for (p of section.paragraphs ?? []; track $index) {
+          <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-3">{{ p }}</p>
+        }
+        @if (section.items?.length) {
+          <ul class="list-disc pl-6 space-y-2 text-gray-700 dark:text-gray-300 leading-relaxed">
+            @for (item of section.items; track $index) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    <p class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800 text-sm">
+      <a [routerLink]="otherLink()" class="text-[#02ab74] hover:text-[#028a5f] font-medium">{{ otherTitle() }} →</a>
+    </p>
+  </article>
+</main>
+
+<app-footer></app-footer>

@@ -154,6 +154,24 @@ export const routes: Routes = [
   },
 
   // ========================================
+  // LEGAL
+  // ========================================
+  {
+    path: 'privacy',
+    loadComponent: () =>
+      import('./components/legal/legal-page').then((m) => m.LegalPageComponent),
+    data: { doc: 'privacy' },
+    title: 'Política de Privacidad · Curiman Brokers Group',
+  },
+  {
+    path: 'terms',
+    loadComponent: () =>
+      import('./components/legal/legal-page').then((m) => m.LegalPageComponent),
+    data: { doc: 'terms' },
+    title: 'Términos y Condiciones · Curiman Brokers Group',
+  },
+
+  // ========================================
   // RUTAS PROTEGIDAS
   // ========================================
   {

@@ -333,6 +333,25 @@ export class Auth {
   }
 
   /**
+   * Elimina la cuenta del usuario autenticado. Sus documentos privados se
+   * borran; los compartidos pasan a revisión de un administrador.
+   */
+  deleteAccount(confirmation: { password?: string; confirm_email?: string }): Observable<{
+    message: string;
+    deleted_documents: number;
+    documents_for_review: number;
+  }> {
+    return this.http
+      .post<any>(`${this.AUTH_URL}/account/delete`, confirmation, { withCredentials: true })
+      .pipe(
+        tap(() => {
+          this.clearSession();
+          sessionStorage.removeItem('hadSession');
+        })
+      );
+  }
+
+  /**
    * Refresca la cookie de acceso usando el refresh token.
    *
    */

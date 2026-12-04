@@ -105,6 +105,12 @@ export class DocumentService {
     }).pipe(catchError((err) => this.handleError(err)));
   }
 
+  /** Quita la marca de revisión de un documento heredado de una cuenta eliminada (solo admin). */
+  markReviewed(docId: number): Observable<{ id: number; pending_review: boolean }> {
+    return this.http.post<{ id: number; pending_review: boolean }>(`${this.DOCUMENTS_URL}/${docId}/reviewed`, {})
+      .pipe(catchError((err) => this.handleError(err)));
+  }
+
   deleteDocument(docId: number): Observable<void> {
     return this.http.delete<void>(`${this.DOCUMENTS_URL}/${docId}`).pipe(catchError((err) => this.handleError(err)));
   }

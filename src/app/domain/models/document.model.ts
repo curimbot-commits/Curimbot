@@ -52,6 +52,9 @@ export interface DocumentWithMetadata {
   matchScore?: number;
   upload_date: string;
   uploaded_by_name: string;
+  /** Su autor eliminó la cuenta: un administrador debe revisarlo */
+  pending_review?: boolean;
+  review_reason?: string | null;
 }
 
 export interface PaginatedResponse<T> {

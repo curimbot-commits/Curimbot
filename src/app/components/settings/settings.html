@@ -135,4 +135,46 @@
     </div>
   </section>
 
+  <!-- Eliminar cuenta -->
+  <section class="p-6 border border-red-200 rounded-xl mb-6 bg-white" aria-labelledby="delete-account-title">
+    <div class="flex items-center gap-3 mb-3">
+      <lucide-angular name="trash-2" class="w-6 h-6 text-red-600"></lucide-angular>
+      <h2 id="delete-account-title" class="text-[#070025]">{{ 'settings.deleteAccount.title' | translate }}</h2>
+    </div>
+    <p class="text-gray-600 text-sm mb-2">{{ 'settings.deleteAccount.description' | translate }}</p>
+    <ul class="text-gray-600 text-sm list-disc pl-5 mb-4 space-y-1">
+      <li>{{ 'settings.deleteAccount.privateDocs' | translate }}</li>
+      <li>{{ 'settings.deleteAccount.sharedDocs' | translate }}</li>
+    </ul>
+
+    @if (!deleteOpen()) {
+      <button type="button" (click)="toggleDelete(true)"
+        class="px-4 py-2 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 text-sm font-medium">
+        {{ 'settings.deleteAccount.button' | translate }}
+      </button>
+    } @else {
+      <form (ngSubmit)="deleteAccount()" class="space-y-3 max-w-md">
+        <label for="delete-confirmation" class="block text-sm text-gray-700">
+          {{ (usesPassword ? 'settings.deleteAccount.passwordLabel' : 'settings.deleteAccount.emailLabel') | translate }}
+        </label>
+        <input id="delete-confirmation" name="deleteConfirmation" [(ngModel)]="deleteConfirmation"
+          [type]="usesPassword ? 'password' : 'email'" [autocomplete]="usesPassword ? 'current-password' : 'off'"
+          class="w-full px-4 py-2 border border-gray-200 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500" />
+        @if (deleteError()) {
+          <p class="text-sm text-red-600" role="alert">{{ deleteError() }}</p>
+        }
+        <div class="flex gap-3">
+          <button type="submit" [disabled]="!deleteConfirmation.trim() || deleting()"
+            class="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 text-sm font-medium">
+            {{ (deleting() ? 'settings.deleteAccount.deleting' : 'settings.deleteAccount.confirm') | translate }}
+          </button>
+          <button type="button" (click)="toggleDelete(false)" [disabled]="deleting()"
+            class="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 text-sm">
+            {{ 'settings.deleteAccount.cancel' | translate }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+
 </div>

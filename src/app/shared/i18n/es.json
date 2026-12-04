@@ -236,6 +236,22 @@
       "invalidEmail": "Correo electrónico inválido.",
       "minLength": "El valor es demasiado corto.",
       "maxLength": "El valor es demasiado largo."
+    },
+    "deleteAccount": {
+      "title": "Eliminar mi cuenta",
+      "description": "Esta acción es permanente y no se puede deshacer. Al eliminar tu cuenta:",
+      "privateDocs": "Se borran tus documentos privados y tu historial con el asistente.",
+      "sharedDocs": "Los documentos que publicaste en la base de conocimiento compartida se conservan y pasan a revisión de un administrador.",
+      "button": "Eliminar mi cuenta",
+      "passwordLabel": "Escribe tu contraseña para confirmar",
+      "emailLabel": "Escribe tu correo electrónico para confirmar",
+      "confirm": "Eliminar definitivamente",
+      "deleting": "Eliminando…",
+      "cancel": "Cancelar",
+      "wrongPassword": "La contraseña no es correcta.",
+      "wrongEmail": "El correo no coincide con el de tu cuenta.",
+      "lastAdmin": "Eres el único administrador activo. Asigna otro administrador antes de eliminar tu cuenta.",
+      "error": "No se pudo eliminar la cuenta. Inténtalo de nuevo."
     }
   },
   "navbar": {
@@ -314,6 +330,12 @@
       "tooManyRequests": "Demasiadas solicitudes. Espera un momento.",
       "serverError": "Error del servidor. Intenta más tarde.",
       "unexpected": "Error inesperado al procesar la solicitud."
+    },
+    "review": {
+      "badge": "Pendiente de revisión",
+      "mark": "Marcar como revisado",
+      "done": "{{name}} quedó marcado como revisado.",
+      "error": "No se pudo marcar el documento como revisado."
     }
   },
   "chat": {
